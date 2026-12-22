@@ -307,15 +307,27 @@ import os
 def run_fake_server():
     # Render автоматически задает порт в переменных окружения. Берем его, либо 10000.
     PORT = int(os.environ.get("PORT", 10000))
-    Handler = http.server.SimpleHTTPRequestHandler
-    Handler.log_message = lambda *args: None # Отключаем лишний спам в логах
+
+    class HealthHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def do_HEAD(self):
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            return  # Отключаем лишний спам в логах
+
     try:
-        with socketserver.TCPServer(("", PORT), Handler) as httpd:
-            print(f"Веб-сервер запущен на порту {PORT} (для обхода проверок Render)")
+        with socketserver.TCPServer(("", PORT), HealthHandler) as httpd:
+            print(f"Веб-сервер запущен на порту {PORT} (healthcheck)")
             httpd.serve_forever()
     except Exception as e:
         print(f"Ошибка веб-сервера: {e}")
-
 # --- 2. Функция запуска самого Telegram-бота ---
 def main():
     # Создаем приложение бота
